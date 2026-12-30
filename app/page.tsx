@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { supabase } from '@/lib/supabase';
+import { supabase } from '../lib/supabase';
 
 type Player = { id: string; room_code: string; nickname: string; score: number; buzzed_at: string | null };
 type Room = { code: string; status: string; question: string; answer: string; question_no: number; host_token: string };
