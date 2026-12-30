@@ -3,6 +3,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '../lib/supabase';
+import Host from './Host';
 
 type Player = {
   id: string;
@@ -20,6 +21,8 @@ type Room = {
   question_no: number;
   host_token: string;
 };
+
+type HostMood = 'idle' | 'happy' | 'tease' | 'shock';
 
 const demoQuestions = [
   { question: 'Как называется столица Казахстана?', answer: 'Астана' },
@@ -46,6 +49,12 @@ export default function Home() {
   const [busy, setBusy] = useState(false);
   const [buzzBusy, setBuzzBusy] = useState(false);
 
+  const [hostMessage, setHostMessage] = useState(
+    'Ну что, гении? Готовы показать, на что способны?'
+  );
+  const [hostMood, setHostMood] = useState<HostMood>('idle');
+  const [hostSpeaking, setHostSpeaking] = useState(false);
+
   const configured = !!supabase;
 
   const sortedPlayers = useMemo(
@@ -69,7 +78,14 @@ export default function Home() {
     }
   }, []);
 
-  function speak(text: string) {
+  // Голос ведущего
+  function speak(
+    text: string,
+    mood: HostMood = 'idle'
+  ) {
+    setHostMessage(text);
+    setHostMood(mood);
+
     if (!('speechSynthesis' in window)) {
       setMessage('Браузер не поддерживает озвучку.');
       return;
@@ -80,7 +96,12 @@ export default function Home() {
     const voice = new SpeechSynthesisUtterance(text);
     voice.lang = 'ru-RU';
     voice.rate = 0.95;
-    voice.pitch = 1;
+    voice.pitch = mood === 'happy' ? 1.08 : 0.95;
+    voice.volume = 1;
+
+    voice.onstart = () => setHostSpeaking(true);
+    voice.onend = () => setHostSpeaking(false);
+    voice.onerror = () => setHostSpeaking(false);
 
     window.speechSynthesis.speak(voice);
   }
@@ -191,6 +212,11 @@ export default function Home() {
     setPlayers([]);
     setRoom(data as Room);
     setMode('host');
+
+    speak(
+      'Добро пожаловать на BRYAK PARTY! Собирайте команду, сегодня кому-то придётся краснеть!',
+      'happy'
+    );
   }
 
   async function joinRoom() {
@@ -279,6 +305,11 @@ export default function Home() {
     if (resetError) setMessage(resetError.message);
 
     setBusy(false);
+
+    speak(
+      `Внимание, народ! Вопрос номер ${next + 1}! ${q.question} Ну-ка, посмотрим, у кого сегодня голова работает!`,
+      'happy'
+    );
   }
 
   async function buzz() {
@@ -348,6 +379,18 @@ export default function Home() {
       `${player.nickname}: ${points > 0 ? '+1 балл' : 'без балла'}`
     );
 
+    if (points > 0) {
+      speak(
+        `Красавчик, ${player.nickname}! Вот это реакция! Плюс один балл! Остальные, вы там уснули?`,
+        'happy'
+      );
+    } else {
+      speak(
+        `Ой-ой-ой, ${player.nickname}! Уверенности было на миллион, а ответ оказался мимо!`,
+        'tease'
+      );
+    }
+
     await loadPlayers(player.room_code);
   }
 
@@ -363,6 +406,12 @@ export default function Home() {
 
       {mode === 'home' && (
         <section className="hero">
+          <Host
+            message={hostMessage}
+            mood={hostMood}
+            speaking={hostSpeaking}
+          />
+
           <div className="eyebrow">ВЕЧЕРИНКА НАЧИНАЕТСЯ ЗДЕСЬ</div>
           <h1>Кто тут<br /><em>самый умный?</em></h1>
           <p>
@@ -415,6 +464,12 @@ export default function Home() {
 
       {room && mode === 'host' && (
         <section className="game">
+          <Host
+            message={hostMessage}
+            mood={hostMood}
+            speaking={hostSpeaking}
+          />
+
           <div className="gamebar">
             <span>КОМНАТА <b>{room.code}</b></span>
             <span>{players.length} ИГРОКОВ</span>
@@ -433,21 +488,6 @@ export default function Home() {
                 : room.question}
             </h2>
 
-            {room.status !== 'lobby' && (
-              <button
-                className="secondary"
-                onClick={() => speak(room.question)}
-              >
-                🔊 Озвучить вопрос
-              </button>
-            )}
-
-            <p>
-              {room.status === 'lobby'
-                ? 'Пусть друзья отсканируют QR-код или введут код комнаты.'
-                : 'Кто первым знает ответ — жми кнопку на телефоне!'}
-            </p>
-
             {room.status === 'lobby' && (
               <img
                 src={`https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(
@@ -458,6 +498,26 @@ export default function Home() {
                 height="220"
               />
             )}
+
+            <p>
+              {room.status === 'lobby'
+                ? 'Пусть друзья отсканируют QR-код или введут код комнаты.'
+                : 'Кто первым знает ответ — жми кнопку на телефоне!'}
+            </p>
+
+            <button
+              className="secondary"
+              onClick={() =>
+                speak(
+                  room.status === 'lobby'
+                    ? 'Народ, подключаемся! Не стесняемся, мозги сегодня пригодятся!'
+                    : room.question,
+                  'happy'
+                )
+              }
+            >
+              🔊 Повторить речь ведущего
+            </button>
 
             <button className="primary" disabled={busy} onClick={startQuestion}>
               {busy
