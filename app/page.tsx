@@ -15,6 +15,21 @@ const demoQuestions = [
 const makeCode = () => Math.random().toString(36).slice(2, 6).toUpperCase();
 
 export default function Home() {
+  function speak(text: string) {
+  if (!('speechSynthesis' in window)) {
+    alert('Браузер не поддерживает озвучку');
+    return;
+  }
+
+  window.speechSynthesis.cancel();
+
+  const voice = new SpeechSynthesisUtterance(text);
+  voice.lang = 'ru-RU';
+  voice.rate = 0.95;
+  voice.pitch = 1;
+
+  window.speechSynthesis.speak(voice);
+}
   const [mode, setMode] = useState<'home'|'host'|'player'>('home');
   const [room, setRoom] = useState<Room | null>(null);
   const [players, setPlayers] = useState<Player[]>([]);
