@@ -34,7 +34,7 @@ export default function Home() {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'rooms', filter: `code=eq.${room.code}` }, () => loadRoom(room.code))
       .subscribe();
     loadPlayers(room.code);
-    return () => { supabase.removeChannel(channel); };
+return () => { if (supabase) supabase.removeChannel(channel); };
   }, [room?.code]);
 
   async function loadRoom(code: string) {
